@@ -101,7 +101,7 @@ backend/
 ├── main.py              ← Start here (FastAPI app)
 ├── routers/             ← API endpoints by feature
 ├── services/            ← Business logic
-├── models.py            ← Database tables
+├── models/              ← Database table source package
 ├── schemas.py           ← Input/output validation
 ├── auth.py              ← Authentication
 ├── database.py          ← Database connection

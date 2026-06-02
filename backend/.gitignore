@@ -43,7 +43,7 @@ env/
 # Application specific
 uploads/
 visualizations/
-models/
+trained_models/
 *.db
 *.sqlite
 *.sqlite3

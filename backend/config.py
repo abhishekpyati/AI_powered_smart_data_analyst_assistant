@@ -29,7 +29,7 @@ AI_MODEL = os.getenv("AI_MODEL", "gpt-3.5-turbo")
 # ==================== File Upload Configuration ====================
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "./uploads")
 VISUALIZATIONS_DIR = os.getenv("VISUALIZATIONS_DIR", "./visualizations")
-MODELS_DIR = os.getenv("MODELS_DIR", "./models")
+MODELS_DIR = os.getenv("MODELS_DIR", "./trained_models")
 MAX_FILE_SIZE = int(os.getenv("MAX_FILE_SIZE", 10485760))  # 10MB
 ALLOWED_EXTENSIONS = set(os.getenv("ALLOWED_EXTENSIONS", "csv,xlsx,xls").split(","))
 

@@ -12,7 +12,7 @@ This document summarizes the complete backend implementation for the **AI Powere
 |------|---------|
 | `main.py` | FastAPI application entry point with route inclusion and middleware setup |
 | `database.py` | Database connection, session management, and initialization |
-| `models.py` | SQLAlchemy ORM models (User, Dataset, AnalysisResult, Visualization, PredictionModel) |
+| `models/` | SQLAlchemy ORM models package (User, Dataset, AnalysisResult, Visualization, PredictionModel) |
 | `schemas.py` | Pydantic request/response validation schemas |
 | `auth.py` | JWT authentication, password hashing, and security utilities |
 | `config.py` | Configuration management and environment handling |
@@ -197,7 +197,7 @@ backend/
 ├── Application Core (7 files)
 │   ├── main.py
 │   ├── database.py
-│   ├── models.py
+│   ├── models/
 │   ├── schemas.py
 │   ├── auth.py
 │   ├── config.py
@@ -242,7 +242,7 @@ backend/
 └── Runtime Directories (created at startup)
     ├── uploads/
     ├── visualizations/
-    └── models/
+    └── trained_models/
 ```
 
 ## 🚀 Quick Start (3 Steps)

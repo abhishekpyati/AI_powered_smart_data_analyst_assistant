@@ -89,6 +89,8 @@ async def get_data_summary(
         
         # Get summary statistics
         summary = analysis_service.get_summary_statistics(df)
+        summary["missing_values"] = analysis_service.detect_missing_values(df)
+        summary["duplicates"] = analysis_service.detect_duplicates(df)
         
         # Generate automatic charts
         chart_paths = chart_service.generate_automatic_charts(df, dataset.id)

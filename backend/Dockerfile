@@ -19,7 +19,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Create necessary directories
-RUN mkdir -p uploads visualizations models
+RUN mkdir -p uploads visualizations trained_models
 
 # Expose port
 EXPOSE 8000

@@ -88,14 +88,29 @@ function setLoading(buttonId, loading) {
     }
 }
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 // Generate chart explanation based on chart type
 function generateChartExplanation(chartType, xColumn, yColumn) {
     const explanations = {
         bar: `This bar chart displays the distribution of ${yColumn} across different categories of ${xColumn}. Each bar represents a distinct category, allowing for easy comparison of values.`,
         line: `This line chart shows trends in ${yColumn} over ${xColumn}. The connected points reveal patterns and changes across the data range.`,
+        area: `This area chart emphasizes volume and trend changes in ${yColumn} across ${xColumn}.`,
+        composed: `This composed chart combines bars and a trend line for ${yColumn} across ${xColumn}.`,
         pie: `This pie chart illustrates the proportion of each category in ${xColumn} relative to the total ${yColumn}. Each slice represents a portion of the whole.`,
         scatter: `This scatter plot shows the relationship between ${xColumn} and ${yColumn}. Points are scattered to visualize correlations and patterns in the data.`,
-        histogram: `This histogram displays the frequency distribution of ${xColumn}. It shows how often values fall into specific ranges or bins.`
+        histogram: `This histogram displays the frequency distribution of ${xColumn}. It shows how often values fall into specific ranges or bins.`,
+        radar: `This radar chart compares aggregated ${yColumn} values across categories in ${xColumn}.`,
+        radial: `This radial bar chart compares aggregated ${yColumn} values in a compact circular layout.`,
+        treemap: `This treemap sizes each category by aggregated ${yColumn}, making large contributors easy to spot.`,
+        heatmap: `This heatmap shows correlation strength between numeric columns.`
     };
     return explanations[chartType] || 'This chart visualizes the selected data.';
 }
@@ -117,12 +132,23 @@ function validateCustomChartSelection(chartType, xColumn, yColumn) {
         return 'Please upload a dataset before generating a chart.';
     }
 
-    if (!xColumn || !yColumn) {
+    if (chartType === 'heatmap') {
+        return null;
+    }
+
+    if (!xColumn || (chartType !== 'histogram' && !yColumn)) {
         return 'Please select all chart options.';
     }
 
     const xIsNumeric = isNumericColumn(xColumn);
     const yIsNumeric = isNumericColumn(yColumn);
+
+    if (chartType === 'histogram') {
+        if (!xIsNumeric) {
+            return `Histogram needs a numeric column. Choose a numeric X column.`;
+        }
+        return null;
+    }
 
     if (chartType === 'pie') {
         if (xColumn === yColumn) {
@@ -136,19 +162,20 @@ function validateCustomChartSelection(chartType, xColumn, yColumn) {
         }
     }
 
-    if (chartType === 'line') {
+    if (['bar', 'line', 'area', 'composed', 'radar', 'radial', 'treemap'].includes(chartType)) {
         if (!yIsNumeric) {
-            return `Line chart cannot use '${yColumn}' as the Y series. Choose a numeric column.`;
+            return `${chartType.charAt(0).toUpperCase() + chartType.slice(1)} chart needs a numeric value column.`;
         }
     }
 
-    if (chartType === 'bar') {
-        if (!yIsNumeric) {
-            return `Bar chart cannot use '${yColumn}' as the value column. Choose a numeric column.`;
-        }
+    if (['bar', 'pie', 'radar', 'radial', 'treemap', 'composed'].includes(chartType)) {
         if (xColumn === yColumn) {
-            return 'Bar chart works better with different columns for category and value. Please choose another X or Y column.';
+            return 'This chart works better with different category and value columns. Please choose another X or Y column.';
         }
+    }
+
+    if (chartType === 'scatter' && (!xIsNumeric || !yIsNumeric)) {
+        return 'Scatter plots need numeric X and Y columns.';
     }
 
     return null;
@@ -227,7 +254,15 @@ if (document.getElementById('registerForm')) {
 // Dashboard
 if (window.location.pathname.includes('dashboard.html')) {
     const pageSections = Array.from(document.querySelectorAll('[data-page-section]'));
-    const navButtons = Array.from(document.querySelectorAll('[data-section-nav]'));
+    const navButtons = Array.from(document.querySelectorAll('#sidebarNav [data-section-nav]'));
+    const jumpButtons = Array.from(document.querySelectorAll('[data-section-jump]'));
+    const sectionLabels = {
+        'dashboard-section': 'Dashboard',
+        'upload-section': 'Upload',
+        'insights-section': 'Summary',
+        'charts-section': 'Charts',
+        'ai-query-section': 'AI Query'
+    };
 
     function showDashboardSection(sectionId) {
         pageSections.forEach((section) => {
@@ -242,6 +277,7 @@ if (window.location.pathname.includes('dashboard.html')) {
             button.classList.toggle('text-slate-300', !isActive);
         });
 
+        setText('activeSectionLabel', sectionLabels[sectionId] || 'Dashboard');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -250,6 +286,106 @@ if (window.location.pathname.includes('dashboard.html')) {
             showDashboardSection(button.dataset.sectionNav);
         });
     });
+
+    jumpButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            showDashboardSection(button.dataset.sectionJump);
+        });
+    });
+
+    function setText(elementId, value) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            element.textContent = value;
+        }
+    }
+
+    function setOverviewBadge(text, tone = 'slate') {
+        const badge = document.getElementById('overviewStatusBadge');
+        if (!badge) {
+            return;
+        }
+        const tones = {
+            slate: 'border-slate-200 bg-slate-50 text-slate-700',
+            cyan: 'border-cyan-200 bg-cyan-50 text-cyan-800',
+            emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+            amber: 'border-amber-200 bg-amber-50 text-amber-800'
+        };
+        badge.className = `rounded-full border px-4 py-2 text-sm font-semibold ${tones[tone] || tones.slate}`;
+        badge.textContent = text;
+    }
+
+    function setStepState(elementId, text, tone = 'slate') {
+        const element = document.getElementById(elementId);
+        if (!element) {
+            return;
+        }
+        const tones = {
+            slate: 'mt-1 text-xs font-semibold text-slate-500',
+            cyan: 'mt-1 text-xs font-semibold text-cyan-700',
+            emerald: 'mt-1 text-xs font-semibold text-emerald-700',
+            amber: 'mt-1 text-xs font-semibold text-amber-700',
+            fuchsia: 'mt-1 text-xs font-semibold text-fuchsia-700'
+        };
+        element.className = tones[tone] || tones.slate;
+        element.textContent = text;
+    }
+
+    function updateDashboardOverview(summary = null, uploadData = null) {
+        if (!currentDatasetId) {
+            setOverviewBadge('No dataset loaded', 'slate');
+            return;
+        }
+
+        if (!summary) {
+            const fileLabel = uploadData?.file_name || uploadData?.filename || `Dataset #${currentDatasetId}`;
+            setText('headerDatasetChip', `Dataset #${currentDatasetId}`);
+            setOverviewBadge('Dataset uploaded', 'cyan');
+            setText('overviewDatasetStatus', 'Uploaded');
+            setText('overviewDatasetDetail', fileLabel);
+            setText('overviewRows', uploadData?.rows?.toLocaleString?.() || uploadData?.rows || '-');
+            setText('overviewColumns', uploadData?.columns || '-');
+            setText('overviewColumnMix', 'Analyze for type mix');
+            setText('overviewQuality', 'Pending');
+            setText('overviewQualityDetail', 'Run analysis');
+            setText('overviewChartCount', '0 charts');
+            setText('overviewFocus', 'Dataset uploaded. Run analysis to generate summaries, quality recommendations, and charts.');
+            setText('overviewNumericPill', '0 numeric');
+            setText('overviewCategoryPill', '0 category');
+            setStepState('stepUpload', 'Complete', 'cyan');
+            setStepState('stepSummary', 'Run analysis', 'amber');
+            setStepState('stepCharts', 'Waiting', 'slate');
+            setStepState('stepAi', 'After analysis', 'slate');
+            return;
+        }
+
+        const numericCount = (summary.numeric_columns || []).length;
+        const categoryCount = (summary.categorical_columns || []).length;
+        const missingTotal = Number(summary.missing_values?.total_missing || 0);
+        const duplicateTotal = Number(summary.duplicates?.total_duplicate_rows || 0);
+        const chartCount = getRecommendedChartRequests(summary).length;
+        const hasQualityIssues = missingTotal > 0 || duplicateTotal > 0;
+
+        setText('headerDatasetChip', `Dataset #${currentDatasetId}`);
+        setOverviewBadge('Analysis ready', hasQualityIssues ? 'amber' : 'emerald');
+        setText('overviewDatasetStatus', 'Analyzed');
+        setText('overviewDatasetDetail', `Dataset #${currentDatasetId}`);
+        setText('overviewRows', Number(summary.total_rows || 0).toLocaleString());
+        setText('overviewColumns', summary.total_columns || '0');
+        setText('overviewColumnMix', `${numericCount} numeric, ${categoryCount} category`);
+        setText('overviewQuality', hasQualityIssues ? 'Needs Review' : 'Clean');
+        setText('overviewQualityDetail', hasQualityIssues ? `${missingTotal.toLocaleString()} missing, ${duplicateTotal.toLocaleString()} duplicate` : 'No major issues');
+        setText('overviewChartCount', `${chartCount} recommended charts`);
+        setText('overviewFocus', hasQualityIssues
+            ? 'Review the improvement suggestions before trusting model outputs or final reports.'
+            : 'The dataset is ready for chart exploration, reporting, and AI-assisted questions.');
+        setText('overviewNumericPill', `${numericCount} numeric`);
+        setText('overviewCategoryPill', `${categoryCount} category`);
+        setStepState('stepUpload', 'Complete', 'cyan');
+        setStepState('stepSummary', 'Ready', 'emerald');
+        setStepState('stepCharts', chartCount ? 'Generated' : 'Limited', chartCount ? 'fuchsia' : 'amber');
+        setStepState('stepAi', 'Ready', 'amber');
+    }
 
     showDashboardSection('dashboard-section');
     if (!getToken()) {
@@ -309,6 +445,8 @@ if (window.location.pathname.includes('dashboard.html')) {
             if (response.ok) {
                 const data = await response.json();
                 currentDatasetId = data.id;
+                currentAnalysisData = null;
+                updateDashboardOverview(null, data);
                 showDashboardSection('upload-section');
                 showSuccess('uploadMessage', '✅ Dataset uploaded successfully! You can now analyze it.');
             } else {
@@ -345,6 +483,7 @@ if (window.location.pathname.includes('dashboard.html')) {
             if (response.ok) {
                 const data = await response.json();
                 displayAnalysisResults(data);
+                updateDashboardOverview(data.summary);
                 showDashboardSection('insights-section');
                 showSuccess('uploadMessage', '✅ Analysis completed successfully!');
             } else {
@@ -417,6 +556,8 @@ if (window.location.pathname.includes('dashboard.html')) {
                 console.log('Summary cards updated');
             }
 
+            displayImprovementSuggestions(summary);
+
             // Update column information
             const columnTagsEl = document.getElementById('columnTags');
             const columnInfoEl = document.getElementById('columnInfo');
@@ -485,7 +626,7 @@ if (window.location.pathname.includes('dashboard.html')) {
             populateChartControls(summary);
 
             // Display charts
-            displayCharts(charts);
+            displayRecommendedRecharts(summary);
 
             console.log('Analysis results displayed successfully');
 
@@ -496,6 +637,116 @@ if (window.location.pathname.includes('dashboard.html')) {
     }
 
     // Populate Chart Controls
+
+    function displayImprovementSuggestions(summary) {
+        const panel = document.getElementById('improvementPanel');
+        const list = document.getElementById('improvementList');
+        const score = document.getElementById('improvementScore');
+        if (!panel || !list || !score) {
+            return;
+        }
+
+        const totalRows = Number(summary.total_rows || 0);
+        const totalColumns = Number(summary.total_columns || 0);
+        const missingInfo = summary.missing_values || {};
+        const missingByColumn = missingInfo.missing_by_column || {};
+        const missingPercent = missingInfo.missing_percentage || {};
+        const duplicateInfo = summary.duplicates || {};
+        const numericColumns = summary.numeric_columns || [];
+        const categoricalColumns = summary.categorical_columns || [];
+        const numericStats = summary.numeric_statistics || {};
+        const suggestions = [];
+
+        const missingColumns = Object.entries(missingByColumn)
+            .filter(([, count]) => Number(count) > 0)
+            .sort((a, b) => Number(b[1]) - Number(a[1]));
+        const totalMissing = Number(missingInfo.total_missing || 0);
+        if (totalMissing > 0) {
+            const topMissing = missingColumns.slice(0, 3).map(([column, count]) => {
+                const pct = missingPercent[column] ?? 0;
+                return `${column} (${Number(count).toLocaleString()} missing, ${pct}%)`;
+            }).join(', ');
+            suggestions.push({
+                title: 'Handle missing values',
+                text: `${totalMissing.toLocaleString()} cells are missing. Start with ${topMissing || 'the affected columns'} before modeling or reporting.`
+            });
+        }
+
+        const duplicateRows = Number(duplicateInfo.total_duplicate_rows || 0);
+        if (duplicateRows > 0) {
+            suggestions.push({
+                title: 'Remove duplicate rows',
+                text: `${duplicateRows.toLocaleString()} duplicate rows were found${duplicateInfo.duplicate_percentage ? ` (${duplicateInfo.duplicate_percentage}%)` : ''}. Remove or review them so totals and charts are not inflated.`
+            });
+        }
+
+        if (numericColumns.length === 0) {
+            suggestions.push({
+                title: 'Add numeric fields',
+                text: 'No numeric columns were detected, so trend, scatter, histogram, correlation, and prediction views will be limited.'
+            });
+        }
+
+        if (categoricalColumns.length === 0) {
+            suggestions.push({
+                title: 'Add category fields',
+                text: 'No text/category columns were detected, so grouped bar, pie, treemap, radar, and radial comparisons will be limited.'
+            });
+        }
+
+        Object.entries(numericStats).slice(0, 4).forEach(([column, stats]) => {
+            const mean = Number(stats.mean);
+            const median = Number(stats.median);
+            const std = Number(stats.std);
+            if (Number.isFinite(mean) && Number.isFinite(median) && Number.isFinite(std) && std > 0) {
+                const skewSignal = Math.abs(mean - median) / std;
+                if (skewSignal > 0.8) {
+                    suggestions.push({
+                        title: `Check outliers in ${column}`,
+                        text: `The mean and median are far apart, which can indicate skew or extreme values affecting summaries and charts.`
+                    });
+                }
+            }
+        });
+
+        if (totalRows > 0 && totalRows < 30) {
+            suggestions.push({
+                title: 'Use more rows for stronger insights',
+                text: 'This dataset is small, so patterns and predictions may be unstable. Add more records if available.'
+            });
+        }
+
+        if (totalColumns > 20) {
+            suggestions.push({
+                title: 'Prioritize important columns',
+                text: 'There are many columns. Group related fields and focus charts on the columns that answer your main question.'
+            });
+        }
+
+        if (!suggestions.length) {
+            suggestions.push({
+                title: 'Dataset looks ready',
+                text: 'No major missing-value, duplicate, or chart-readiness issues were detected from the summary.'
+            });
+            score.textContent = 'Looks Good';
+            score.className = 'rounded-full bg-white px-3 py-1 text-sm font-semibold text-emerald-700';
+        } else {
+            score.textContent = `${suggestions.length} Suggestions`;
+            score.className = 'rounded-full bg-white px-3 py-1 text-sm font-semibold text-amber-800';
+        }
+
+        list.innerHTML = '';
+        suggestions.slice(0, 6).forEach((item) => {
+            const row = document.createElement('div');
+            row.className = 'rounded-xl border border-amber-100 bg-white px-4 py-3';
+            row.innerHTML = `
+                <div class="text-sm font-bold text-slate-900">${item.title}</div>
+                <div class="mt-1 text-sm leading-6 text-slate-600">${item.text}</div>
+            `;
+            list.appendChild(row);
+        });
+        panel.classList.remove('hidden');
+    }
 
     function updateChartControlOptions() {
         const xColumnSelect = document.getElementById('xColumn');
@@ -517,9 +768,20 @@ if (window.location.pathname.includes('dashboard.html')) {
         });
         const categoricalColumns = columnNames.filter(col => !numericColumns.includes(col));
 
+        const chartNeedsY = chartType !== 'histogram' && chartType !== 'heatmap';
+
         if (chartType === 'pie') {
             xColumnLabel.textContent = 'Category Column';
             yColumnLabel.textContent = 'Value Column';
+        } else if (chartType === 'histogram') {
+            xColumnLabel.textContent = 'Numeric Column';
+            yColumnLabel.textContent = 'Not Used';
+        } else if (chartType === 'heatmap') {
+            xColumnLabel.textContent = 'Auto Numeric Columns';
+            yColumnLabel.textContent = 'Not Used';
+        } else if (chartType === 'scatter') {
+            xColumnLabel.textContent = 'Numeric X Axis';
+            yColumnLabel.textContent = 'Numeric Y Axis';
         } else if (chartType === 'line') {
             xColumnLabel.textContent = 'X Axis';
             yColumnLabel.textContent = 'Y Series';
@@ -528,11 +790,28 @@ if (window.location.pathname.includes('dashboard.html')) {
             yColumnLabel.textContent = 'Y Column';
         }
 
-        const xOptions = chartType === 'pie' || chartType === 'bar' ? categoricalColumns : columnNames;
-        const yOptions = chartType === 'pie' || chartType === 'line' || chartType === 'bar' ? numericColumns : columnNames;
+        let xOptions = columnNames;
+        let yOptions = numericColumns;
+
+        if (['pie', 'bar', 'radar', 'radial', 'treemap', 'composed'].includes(chartType)) {
+            xOptions = categoricalColumns.length ? categoricalColumns : columnNames;
+        }
+
+        if (['histogram', 'scatter'].includes(chartType)) {
+            xOptions = numericColumns;
+        }
+
+        if (chartType === 'heatmap') {
+            xOptions = [];
+            yOptions = [];
+        }
 
         xColumnSelect.innerHTML = `<option value="">Select ${xColumnLabel.textContent}</option>`;
         yColumnSelect.innerHTML = `<option value="">Select ${yColumnLabel.textContent}</option>`;
+        xColumnSelect.disabled = chartType === 'heatmap';
+        yColumnSelect.disabled = !chartNeedsY;
+        xColumnSelect.classList.toggle('bg-slate-100', xColumnSelect.disabled);
+        yColumnSelect.classList.toggle('bg-slate-100', yColumnSelect.disabled);
 
         xOptions.forEach(col => {
             const option = document.createElement('option');
@@ -547,6 +826,10 @@ if (window.location.pathname.includes('dashboard.html')) {
             option.textContent = col;
             yColumnSelect.appendChild(option);
         });
+
+        if (chartType === 'histogram' && xOptions[0]) {
+            xColumnSelect.value = xOptions[0];
+        }
     }
 
     function populateChartControls(summary) {
@@ -566,6 +849,140 @@ if (window.location.pathname.includes('dashboard.html')) {
         document.getElementById('chartControls').classList.remove('hidden');
     }
 
+    function waitForRechartsRenderer() {
+        if (window.renderRechartsChart) {
+            return Promise.resolve();
+        }
+        return new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error('Recharts renderer did not load. Check your network connection.')), 8000);
+            window.addEventListener('recharts-dashboard-ready', () => {
+                clearTimeout(timeout);
+                resolve();
+            }, { once: true });
+        });
+    }
+
+    async function fetchRechartsPayload(chartType, xColumn, yColumn, title) {
+        const params = new URLSearchParams();
+        params.set('chart_type', chartType);
+        params.set('title', title || `${chartType.charAt(0).toUpperCase() + chartType.slice(1)} Chart`);
+        if (xColumn) {
+            params.set('x_column', xColumn);
+        }
+        if (yColumn) {
+            if (chartType === 'line' || chartType === 'area') {
+                params.append('y_columns', yColumn);
+            } else {
+                params.set('y_column', yColumn);
+            }
+        }
+
+        const response = await fetch(`${API_BASE}/api/v1/visualize/${currentDatasetId}/recharts?${params.toString()}`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${getToken()}` }
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || `Failed to generate chart (${response.status})`);
+        }
+        return data;
+    }
+
+    async function addRechartsCard(payload, explanation, prepend = false) {
+        await waitForRechartsRenderer();
+        const container = document.getElementById('chartsContainer');
+        const chartDiv = document.createElement('div');
+        chartDiv.className = 'bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm';
+        const mountId = `recharts-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const title = payload.title || `${payload.chart_type.charAt(0).toUpperCase() + payload.chart_type.slice(1)} Chart`;
+        const seriesNames = (payload.series || []).map(item => item.name || item.key).filter(Boolean);
+        const axisText = payload.chart_type === 'heatmap'
+            ? 'Matrix: numeric column correlations'
+            : payload.chart_type === 'pie'
+                ? `Category: ${payload.x_column || 'N/A'} | Value: ${seriesNames.join(', ') || payload.y_column || 'N/A'}`
+                : payload.chart_type === 'histogram'
+                    ? `X axis: ${payload.source_column || payload.title || 'Selected numeric column'} | Y axis: Count`
+                    : `X axis: ${payload.x_column || 'N/A'} | Y axis: ${seriesNames.join(', ') || payload.y_column || 'N/A'}`;
+
+        chartDiv.innerHTML = `
+            <div class="mb-3 flex items-start justify-between gap-3">
+                <div>
+                    <h4 class="font-semibold capitalize text-slate-900">${escapeHtml(title)}</h4>
+                    <div class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">${escapeHtml(payload.chart_type)} chart</div>
+                    <div class="mt-2 text-sm font-semibold text-slate-700">${escapeHtml(axisText)}</div>
+                </div>
+            </div>
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-3">
+                <div id="${mountId}" class="h-[520px] w-full"></div>
+            </div>
+            <div class="mt-3 rounded-lg border-l-4 border-cyan-500 bg-cyan-50 p-3">
+                <p class="text-sm text-cyan-900"><strong>About this chart:</strong> ${escapeHtml(explanation || payload.description || 'This chart visualizes your selected data.')}</p>
+            </div>
+        `;
+
+        if (prepend && container.firstChild) {
+            container.insertBefore(chartDiv, container.firstChild);
+        } else {
+            container.appendChild(chartDiv);
+        }
+
+        window.renderRechartsChart(document.getElementById(mountId), payload);
+    }
+
+    function getRecommendedChartRequests(summary) {
+        const columnNames = summary.column_names || [];
+        const dataTypes = summary.data_types || {};
+        const numericColumns = columnNames.filter(isNumericColumn);
+        const categoricalColumns = columnNames.filter(col => !numericColumns.includes(col));
+        const categoryColumn = categoricalColumns[0] || columnNames.find(col => col !== numericColumns[0]);
+        const firstNumeric = numericColumns[0];
+        const secondNumeric = numericColumns[1];
+
+        const requests = [];
+        if (categoryColumn && firstNumeric) {
+            requests.push({ chartType: 'bar', xColumn: categoryColumn, yColumn: firstNumeric, title: `Top ${categoryColumn} by ${firstNumeric}` });
+            requests.push({ chartType: 'pie', xColumn: categoryColumn, yColumn: firstNumeric, title: `${firstNumeric} Share by ${categoryColumn}` });
+            requests.push({ chartType: 'treemap', xColumn: categoryColumn, yColumn: firstNumeric, title: `${firstNumeric} Treemap` });
+        }
+        if (columnNames[0] && firstNumeric) {
+            requests.push({ chartType: 'line', xColumn: columnNames[0], yColumn: firstNumeric, title: `${firstNumeric} Trend` });
+            requests.push({ chartType: 'area', xColumn: columnNames[0], yColumn: firstNumeric, title: `${firstNumeric} Area Trend` });
+        }
+        if (firstNumeric) {
+            requests.push({ chartType: 'histogram', xColumn: firstNumeric, title: `${firstNumeric} Distribution` });
+        }
+        if (firstNumeric && secondNumeric) {
+            requests.push({ chartType: 'scatter', xColumn: firstNumeric, yColumn: secondNumeric, title: `${firstNumeric} vs ${secondNumeric}` });
+            requests.push({ chartType: 'heatmap', title: 'Correlation Heatmap' });
+        }
+        return requests.slice(0, 6);
+    }
+
+    async function displayRecommendedRecharts(summary) {
+        const container = document.getElementById('chartsContainer');
+        container.innerHTML = '';
+        const requests = getRecommendedChartRequests(summary || chartControlSummary || {});
+
+        if (!requests.length) {
+            container.innerHTML = '<p class="text-gray-500">No chartable columns available for this dataset.</p>';
+            return;
+        }
+
+        for (const request of requests) {
+            try {
+                const payload = await fetchRechartsPayload(request.chartType, request.xColumn, request.yColumn, request.title);
+                await addRechartsCard(payload, generateChartExplanation(request.chartType, request.xColumn, request.yColumn));
+            } catch (error) {
+                console.warn(`Skipping recommended ${request.chartType} chart:`, error.message);
+            }
+        }
+
+        if (!container.children.length) {
+            container.innerHTML = '<p class="text-gray-500">No charts could be generated for this dataset.</p>';
+        }
+    }
+
     // Generate Custom Chart
     document.getElementById('generateChartBtn').addEventListener('click', async () => {
         hideError('chartMessage');
@@ -582,48 +999,11 @@ if (window.location.pathname.includes('dashboard.html')) {
         setLoading('generateChartBtn', true);
 
         try {
-            const params = new URLSearchParams();
-            params.set('x_column', xColumn);
-            if (chartType === 'line') {
-                params.append('y_columns', yColumn);
-            } else {
-                params.set('y_column', yColumn);
-            }
-
-            const response = await fetch(`${API_BASE}/api/v1/visualize/${currentDatasetId}/${chartType}?${params.toString()}`, {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${getToken()}` }
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                // Add the new chart to the display
-                const chartDiv = document.createElement('div');
-                chartDiv.className = 'bg-gray-50 p-4 rounded-xl border border-slate-200 shadow-sm';
-                const explanation = generateChartExplanation(chartType, xColumn, yColumn);
-                // data.file_path is now in format /charts/{filename}, so we can use it directly with API_BASE
-                chartDiv.innerHTML = `
-                    <h4 class="font-semibold mb-3">Custom ${chartType.charAt(0).toUpperCase() + chartType.slice(1)} Chart</h4>
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                        <iframe src="${API_BASE}${data.file_path}" title="Custom Chart" class="w-full h-[480px] border-0"></iframe>
-                    </div>
-                    <div class="mt-3 p-3 bg-blue-50 rounded border-l-4 border-blue-500">
-                        <p class="text-sm text-blue-800"><strong>About this chart:</strong> ${explanation}</p>
-                    </div>
-                `;
-                document.getElementById('chartsContainer').appendChild(chartDiv);
-                showDashboardSection('charts-section');
-                showSuccess('chartMessage', 'Custom chart generated successfully!');
-            } else {
-                let message = 'Failed to generate chart';
-                try {
-                    const error = await response.json();
-                    message = error.detail || message;
-                } catch (_) {
-                    message = `Failed to generate chart (${response.status})`;
-                }
-                showError('chartMessage', message);
-            }
+            const title = `Custom ${chartType.charAt(0).toUpperCase() + chartType.slice(1)} Chart`;
+            const payload = await fetchRechartsPayload(chartType, xColumn, yColumn, title);
+            await addRechartsCard(payload, generateChartExplanation(chartType, xColumn, yColumn), true);
+            showDashboardSection('charts-section');
+            showSuccess('chartMessage', 'Custom chart generated successfully!');
         } catch (error) {
             showError('chartMessage', error.message || 'Network error while generating chart');
         } finally {

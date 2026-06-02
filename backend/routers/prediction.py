@@ -16,7 +16,7 @@ router = APIRouter(
 
 # Initialize services
 data_service = DataLoadingService()
-prediction_service = PredictionService(model_dir="./models")
+prediction_service = PredictionService(model_dir="./trained_models")
 
 
 async def verify_dataset_ownership(

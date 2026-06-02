@@ -410,11 +410,13 @@ Authorization: Bearer {access_token}
 
 ## 📁 Project Structure
 
+Current note: `models/` is the SQLAlchemy source package. Trained ML artifacts are stored separately in `trained_models/` so runtime files do not collide with importable source code. The browser UI is served from `static/`.
+
 ```
 backend/
 ├── main.py                 # FastAPI application entry point
 ├── database.py            # Database configuration and session management
-├── models.py              # SQLAlchemy ORM models
+├── models/                # SQLAlchemy ORM source package
 ├── schemas.py             # Pydantic request/response schemas
 ├── auth.py                # Authentication utilities
 ├── requirements.txt       # Python dependencies
@@ -434,7 +436,7 @@ backend/
 │   └── prediction_service.py    # ML model training/prediction
 ├── uploads/              # User uploaded files (created at runtime)
 ├── visualizations/       # Generated charts (created at runtime)
-└── models/              # Trained ML models (created at runtime)
+└── trained_models/       # Trained ML models (created at runtime)
 ```
 
 ## 🔒 Security Features

@@ -68,7 +68,7 @@ async def startup_event():
         # Create required directories
         Path("./uploads").mkdir(exist_ok=True)
         Path("./visualizations").mkdir(exist_ok=True)
-        Path("./models").mkdir(exist_ok=True)
+        Path("./trained_models").mkdir(exist_ok=True)
         Path("./static/charts").mkdir(parents=True, exist_ok=True)
         logger.info("✓ Required directories created")
         

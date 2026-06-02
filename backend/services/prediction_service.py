@@ -17,7 +17,7 @@ from pathlib import Path
 class PredictionService:
     """Service for training and making predictions with ML models."""
     
-    def __init__(self, model_dir: str = "./models"):
+    def __init__(self, model_dir: str = "./trained_models"):
         """
         Initialize prediction service.
         

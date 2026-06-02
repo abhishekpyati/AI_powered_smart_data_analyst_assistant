@@ -33,6 +33,7 @@ backend/uploads/
 backend/visualizations/
 backend/charts/
 backend/reports/
+backend/trained_models/
 
 # Logs
 *.log

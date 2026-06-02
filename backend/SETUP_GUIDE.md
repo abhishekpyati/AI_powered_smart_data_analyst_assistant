@@ -71,7 +71,7 @@ The API will be available at: **http://localhost:8000**
 backend/
 ├── main.py                      # FastAPI application
 ├── database.py                  # Database configuration
-├── models.py                    # SQLAlchemy models
+├── models/                      # SQLAlchemy models source package
 ├── schemas.py                   # Pydantic schemas
 ├── auth.py                      # Authentication logic
 ├── config.py                    # Configuration settings
@@ -103,7 +103,7 @@ backend/
 │
 ├── uploads/                    # User uploaded files (created at runtime)
 ├── visualizations/             # Generated charts (created at runtime)
-└── models/                     # Trained ML models (created at runtime)
+└── trained_models/             # Trained ML models (created at runtime)
 ```
 
 ## Core Features & Endpoints
